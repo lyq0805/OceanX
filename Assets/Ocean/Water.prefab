@@ -1,0 +1,115 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &311244668170030262
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 780686823110619722}
+  - component: {fileID: 1015187211744682475}
+  - component: {fileID: 6235419275595154482}
+  m_Layer: 0
+  m_Name: Water
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &780686823110619722
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 311244668170030262}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1015187211744682475
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 311244668170030262}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bcb9c91698b213c44be5e5248ac45e7d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  meshes:
+  - {fileID: -640940419538675234, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 8920088001204031672, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 197785611843729021, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 8032644990167711091, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 315497322989903550, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 2687708200258509471, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 2235239947890189791, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -9218638796822127584, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -3796143372492273653, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 6787009651147045554, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -1389820146907123260, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -7959835049777330004, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -2051157891943670223, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -2435630399713299331, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 287562772594280107, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -7680655290449801252, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -4131698652153285946, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 5460308884558612678, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -9065082389034076628, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -8605266010042796565, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 7460720765542094901, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -1231566796763379946, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: -6108318131147881125, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 6250159230947899359, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  - {fileID: 6517321554120597366, guid: 2a2d931ec2687d4458f45f298c8da861, type: 3}
+  oceanMat: {fileID: 2100000, guid: 99f2566681b19604989d442f3429eed0, type: 2}
+--- !u!114 &6235419275595154482
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 311244668170030262}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11c2d5fdffb889043804f83ac6970514, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  OceanMat: {fileID: 2100000, guid: 99f2566681b19604989d442f3429eed0, type: 2}
+  dispTexture2DArray: {fileID: 18700000, guid: 44a803521171661418e164e0eece4146, type: 2}
+  OceanForceCS: {fileID: 7200000, guid: 0cb58878200a87647978ca639e8774ab, type: 3}
+  frameRate: 24
+  waveScale: 60
+  dispPow: 2
+  targets:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  rigidbody: {fileID: 0}
+  density: 4
+  gravity: 9.8
+  sampleVolume: 1
+  objectMass: 3
+  waterDrag: 0.5

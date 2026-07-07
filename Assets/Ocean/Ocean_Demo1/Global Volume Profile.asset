@@ -1,0 +1,101 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-1964759546442277680
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c079bb178ada21a4cae70cf74faebcc3, type: 3}
+  m_Name: UnderWaterVolume
+  m_EditorClassIdentifier: 
+  active: 1
+  Enable:
+    m_OverrideState: 1
+    m_Value: 1
+  Padding:
+    m_OverrideState: 1
+    m_Value: 20
+  MaskResolution:
+    m_OverrideState: 1
+    m_Value: 2048
+  UnderTint:
+    m_OverrideState: 1
+    m_Value: {r: 0.011764706, g: 0.50980395, b: 0.45882353, a: 1}
+  UnderStrength:
+    m_OverrideState: 1
+    m_Value: 0.5
+  WaterThickness:
+    m_OverrideState: 1
+    m_Value: 0.005
+  WaterThicknessSmooth:
+    m_OverrideState: 1
+    m_Value: 0.01
+  WaterThicknessCol:
+    m_OverrideState: 1
+    m_Value: {r: 0, g: 0, b: 0, a: 0.5019608}
+  VisibilityDistance:
+    m_OverrideState: 1
+    m_Value: 30
+  VisibilityStrength:
+    m_OverrideState: 1
+    m_Value: 1
+  AboveWaterVisibilityScale:
+    m_OverrideState: 1
+    m_Value: 1
+  CausticsTex:
+    m_OverrideState: 1
+    m_Value: {fileID: 2800000, guid: 9c59a57681002b840b2a0f706510c2f3, type: 3}
+  CausticsScale:
+    m_OverrideState: 1
+    m_Value: 3
+  CausticsFlow:
+    m_OverrideState: 1
+    m_Value: {x: 0.05, y: 0.03}
+  CausticsPow:
+    m_OverrideState: 1
+    m_Value: 4
+  CausticsStrength:
+    m_OverrideState: 1
+    m_Value: 2
+  CausticsStartDepth:
+    m_OverrideState: 1
+    m_Value: 1
+  CausticsEndDepth:
+    m_OverrideState: 1
+    m_Value: 15
+  CausticsSurfaceAtten:
+    m_OverrideState: 1
+    m_Value: 0.3
+  CausticsColorMix:
+    m_OverrideState: 1
+    m_Value: 0.7
+  CausticsDistortTex:
+    m_OverrideState: 1
+    m_Value: {fileID: 2800000, guid: 67296174a3def2b45847cd148beb8581, type: 3}
+  CausticsDistortScale:
+    m_OverrideState: 1
+    m_Value: 4
+  CausticsDistortFlow:
+    m_OverrideState: 1
+    m_Value: {x: -0.1, y: -0.1}
+  CausticsDistortStrength:
+    m_OverrideState: 1
+    m_Value: 0.05
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d7fd9488000d3734a9e00ee676215985, type: 3}
+  m_Name: Global Volume Profile
+  m_EditorClassIdentifier: 
+  components:
+  - {fileID: -1964759546442277680}

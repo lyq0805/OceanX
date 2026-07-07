@@ -1,0 +1,18 @@
+{
+    "name": "ShaderGUI.Editor",
+    "rootNamespace": "",
+    "references": [
+        "GUID:20a1eee7751179240b01d1b7fe2da49a"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

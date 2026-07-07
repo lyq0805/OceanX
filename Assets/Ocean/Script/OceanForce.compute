@@ -1,0 +1,61 @@
+// Each #kernel tells which function to compile; you can have many kernels
+#pragma kernel CSMain
+
+// Create a RenderTexture with enableRandomWrite flag and set it
+// with cs.SetTexture
+//RWTexture2D<float4> Result;
+
+Texture2DArray<float4> _DispTexArray; // 存储多帧海浪位移贴图，每层一帧
+SamplerState sampler_DispTexArray;    // 采样器状态
+
+// ===== 输出数据 =====
+RWStructuredBuffer<float3> _OutputForces;
+
+// ===== 参数 =====
+StructuredBuffer<float3> _ObjectPositions; // 物体的世界位置
+int _ObjectCount;
+float _Time;              // 当前时间（秒）
+float _FrameRate;         // 序列帧播放帧率
+int _FrameCount;          // 总帧数
+float _PosUVScale;         // 海浪位移缩放
+float _DispPow;           // 置换强度
+
+float  _Density;     // 流体密度
+float  _Gravity;     // 重力加速度
+float  _SampleVolume; // 每个采样点代表的体积
+
+[numthreads(64,1,1)]
+void CSMain (uint3 id : SV_DispatchThreadID)
+{
+    if(id.x >= _ObjectCount)
+        return;
+    
+    float3 positionWS = _ObjectPositions[id.x];
+
+    // 计算当前帧索引
+    float frameIndex = fmod(_Time * _FrameRate,_FrameCount);
+
+    float2 posUV = (positionWS.zx - 1000.0) / _PosUVScale; //对齐Shader计算
+    posUV.y = 1.0 - posUV.y; //对齐Shader计算
+
+    // 从 Texture2DArray 中采样当前帧的位移值
+    float3 disp = _DispTexArray.SampleLevel(sampler_DispTexArray, float3(posUV, frameIndex), 0).xyz;
+
+    float waterHeight = disp.y + 0.0;
+    // 高度差
+    float depth = max(0.0,waterHeight - positionWS.y);
+    
+    //positionWS.y += disp.y * _DispPow;
+
+    float3 force = float3(0, 0, 0);
+    if (depth > 0)
+    {
+        // 浮力大小 = 密度 * g * 体积 * 浸没比例
+        float buoyancy = _Density * _Gravity * _SampleVolume * saturate(depth / _SampleVolume);
+        //float x = _Density * _SampleVolume * saturate(depth / _SampleVolume);
+        //force = float3(-disp.z * x, buoyancy, -disp.x * x);
+        force = float3(0.0, buoyancy, 0.0);
+    }
+
+    _OutputForces[id.x] = force;
+}
