@@ -1,6 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 // ══════════════════════════════════════════════════════════════════
 // OceanMeshRegistry
@@ -10,7 +13,9 @@ using UnityEngine.Rendering;
 //   (那套剔除会让 cam 水下低头时水面 mesh 落榜, WaterMask RT 变空)
 //
 // 结构:
-//   按 Camera 分 list, 支持多 cam (Scene + Game); 每帧首次 Register 时统一清空
+//   按 Camera 分 list, 支持多 cam (Scene + Game)
+//   帧起点 (RenderPipelineManager.beginFrameRendering) 显式清空所有 list,
+//   保证 Register → Execute 时序内数据一致, 不依赖"首次 Register 触发清空"的隐式路径
 // ══════════════════════════════════════════════════════════════════
 public static class OceanMeshRegistry
 {
@@ -22,27 +27,44 @@ public static class OceanMeshRegistry
     }
 
     private static readonly Dictionary<Camera, List<Item>> _byCam = new Dictionary<Camera, List<Item>>();
-    private static int _lastFrame = int.MinValue;
+
+    // 显式帧起点订阅清空 hook:
+    //   [RuntimeInitializeOnLoadMethod] : Play Mode / Build 起点触发一次
+    //   [InitializeOnLoadMethod]        : Editor domain reload / 脚本重编译后触发 (Edit Mode 也需要, DrawOceanMesh 是 ExecuteAlways)
+    // 两者叠加, Edit / Play / Build 三态都能保证 hook 就位
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+#if UNITY_EDITOR
+    [InitializeOnLoadMethod]
+#endif
+    private static void HookFrameClear()
+    {
+        // 先 -= 再 +=, 兜底防止 domain reload / 反复初始化后残留旧回调
+        RenderPipelineManager.beginFrameRendering -= OnBeginFrame;
+        RenderPipelineManager.beginFrameRendering += OnBeginFrame;
+    }
+
+    // 每帧开始渲染前清空所有List中数据
+    private static void OnBeginFrame(ScriptableRenderContext ctx, Camera[] cams)
+    {
+        foreach (var kv in _byCam) kv.Value.Clear();
+    }
 
     public static void Register(Camera cam, Mesh mesh, Matrix4x4 matrix, Material mat)
     {
         if (cam == null || mesh == null || mat == null) return;
 
-        // 跨帧统一清空 (所有 cam 一起清); 同帧多次 Register 累加
-        int f = Time.frameCount;
-        if (f != _lastFrame)
-        {
-            foreach (var kv in _byCam) kv.Value.Clear();
-            _lastFrame = f;
-        }
-
         if (!_byCam.TryGetValue(cam, out var list))
-            _byCam[cam] = list = new List<Item>(8);
+            _byCam[cam] = list = new List<Item>(16); //分配一个初始容量，减少动态扩容次数
         list.Add(new Item { mesh = mesh, matrix = matrix, mat = mat });
     }
 
     public static bool TryGet(Camera cam, out List<Item> items)
     {
+        if (cam == null)
+        {
+            items = null;
+            return false;
+        }
         return _byCam.TryGetValue(cam, out items);
     }
 }
@@ -71,10 +93,32 @@ public class DrawOceanMesh : MonoBehaviour
     [Header("接收阴影")]
     public bool     receiveShadows = false;
 
+    // ==== 材质参数 (从原 OceanMgr 迁移过来, 每帧刷新到 oceanMat 上) ====
+    // 注: 这几个参数需与 OceanForceMgr 上的同名字段保持一致,
+    //      否则 GPU 物理计算浮力位置与 shader 渲染水面位置会错位
+    [Header("置换贴图序列帧 (Texture2DArray)")]
+    public Texture2DArray dispTexArray;
+
+    [Header("帧率 (对应 shader _FrameRate)")]
+    public float frameRate = 24.0f;
+
+    [Header("波纹缩放 (对应 shader _PosUVScale)")]
+    public float waveScale = 60.0f;
+
+    [Header("置换强度 (对应 shader _DispPow)")]
+    public float dispPow   = 2.0f;
+
     // ==== 常量 (相机偏移 / 量化步长 / 水面高度) ====
     private const float k_Forwards      = 10f;
     private const float k_QuantizeValue = 6.25f;   // 通常 = tile 尺寸的一半, 保证 tile 边缘对齐
     private const float k_YOffset       = -0.25f;
+
+    // ==== Shader Property IDs (静态缓存, 避免每帧 hash 字符串) ====
+    private static readonly int TimeXID      = Shader.PropertyToID("_TimeX");
+    private static readonly int FrameRateID  = Shader.PropertyToID("_FrameRate");
+    private static readonly int FrameCountID = Shader.PropertyToID("_FrameCount");
+    private static readonly int PosUVScaleID = Shader.PropertyToID("_PosUVScale");
+    private static readonly int DispPowID    = Shader.PropertyToID("_DispPow");
 
     // ==== 缓存 (避免每帧走 native 属性 getter) ====
     private Transform _tr;
@@ -88,6 +132,28 @@ public class DrawOceanMesh : MonoBehaviour
     private void OnDisable()
     {
         RenderPipelineManager.beginCameraRendering -= BeginCameraRendering;
+    }
+
+    // Edit / Play / Build 每帧刷一次材质参数
+    private void Update()
+    {
+        FreshMatParam();
+    }
+
+    // 刷新水面材质的动态参数
+    //   注: _DispTexArray 由 Inspector 手动挂在 oceanMat 上, 这里不做 SetTexture (保留原 OceanMgr 行为)
+    private void FreshMatParam()
+    {
+        if (oceanMat == null) return;
+
+        oceanMat.SetFloat(TimeXID,      Time.timeSinceLevelLoad);
+        oceanMat.SetFloat(FrameRateID,  frameRate);
+        oceanMat.SetFloat(PosUVScaleID, waveScale);
+        oceanMat.SetFloat(DispPowID,    dispPow);
+
+        // _FrameCount 由 dispTexArray.depth 提供, 缺失时保底 0 (shader 里 fmod 依赖此值, 应确保非空)
+        if (dispTexArray != null)
+            oceanMat.SetInt(FrameCountID, dispTexArray.depth);
     }
 
     private void BeginCameraRendering(ScriptableRenderContext src, Camera cam)

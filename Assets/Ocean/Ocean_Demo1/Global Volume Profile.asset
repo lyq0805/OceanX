@@ -27,7 +27,7 @@ MonoBehaviour:
     m_Value: {r: 0.011764706, g: 0.50980395, b: 0.45882353, a: 1}
   UnderStrength:
     m_OverrideState: 1
-    m_Value: 0.5
+    m_Value: 0.466
   WaterThickness:
     m_OverrideState: 1
     m_Value: 0.005
@@ -41,9 +41,6 @@ MonoBehaviour:
     m_OverrideState: 1
     m_Value: 30
   VisibilityStrength:
-    m_OverrideState: 1
-    m_Value: 1
-  AboveWaterVisibilityScale:
     m_OverrideState: 1
     m_Value: 1
   CausticsTex:
@@ -63,16 +60,16 @@ MonoBehaviour:
     m_Value: 2
   CausticsStartDepth:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 2
   CausticsEndDepth:
     m_OverrideState: 1
-    m_Value: 15
+    m_Value: 35
   CausticsSurfaceAtten:
     m_OverrideState: 1
-    m_Value: 0.3
+    m_Value: 0.5
   CausticsColorMix:
     m_OverrideState: 1
-    m_Value: 0.7
+    m_Value: 0.8
   CausticsDistortTex:
     m_OverrideState: 1
     m_Value: {fileID: 2800000, guid: 67296174a3def2b45847cd148beb8581, type: 3}

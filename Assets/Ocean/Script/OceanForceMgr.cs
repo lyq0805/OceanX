@@ -3,11 +3,18 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class OceanMgr : MonoBehaviour
+// ══════════════════════════════════════════════════════════════════
+// OceanForceMgr
+//   基于 ComputeShader 计算物体在海面下的浮力 / 阻尼, 通过 Rigidbody.AddForceAtPosition 施加
+//   与 DrawOceanMesh (水面渲染) 解耦: 前者只关心物理, 后者只关心渲染
+//
+// 参数一致性注意:
+//   dispTexture2DArray / frameRate / waveScale / dispPow 这 4 个参数
+//   必须与 DrawOceanMesh 上的同名参数保持一致, 否则 GPU 计算的浮力位置与水面渲染位置不同步
+//   (未来可考虑抽成 ScriptableObject 单一数据源, 双端引用)
+// ══════════════════════════════════════════════════════════════════
+public class OceanForceMgr : MonoBehaviour
 {
-    //public Texture2D[] dispFrames;
-    public Material OceanMat;
-    
     public Texture2DArray dispTexture2DArray;  // Texture2DArray 对象
     public ComputeShader OceanForceCS;
     public float frameRate = 24.0f;
@@ -36,7 +43,7 @@ public class OceanMgr : MonoBehaviour
 
     void Start()
     {
-        if(targets.Length<1 || !OceanForceCS || !dispTexture2DArray || !OceanMat)
+        if(targets.Length<1 || !OceanForceCS || !dispTexture2DArray)
             return;
 
         init = true;
@@ -105,13 +112,6 @@ public class OceanMgr : MonoBehaviour
             //targets[i].position += (force / objectMass) * deltaTime; //计算偏移 F/M * t
             rigidbody.AddForceAtPosition(force / objectMass * deltaTime,targets[i].position,ForceMode.Force);
         }
-        
-        //OceanMat.SetTexture("_DispTexArray", dispTexture2DArray);
-        OceanMat.SetFloat("_TimeX", Time.timeSinceLevelLoad);
-        OceanMat.SetFloat("_FrameRate", frameRate);
-        OceanMat.SetInt("_FrameCount", dispTexture2DArray.depth);
-        OceanMat.SetFloat("_PosUVScale", waveScale);
-        OceanMat.SetFloat("_DispPow", dispPow);
     }
 
     private void OnDestroy()

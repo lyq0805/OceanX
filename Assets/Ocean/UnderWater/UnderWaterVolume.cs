@@ -33,10 +33,8 @@ public sealed class WaterMaskResolutionParameter : VolumeParameter<WaterMaskReso
 //   WaterThicknessSmooth : 水线高光带边缘 "羽化" 宽度 (米)
 //   WaterThicknessCol    : 水线高光带颜色 (与原图相乘)
 // —— 能见度雾 (打包为 _UW_VisibilityParam) ——
-//   VisibilityDistance        : 能见度距离 (米) - 雾因子 ~63% 处; 内部转换为 density = 1 / Distance 注入 shader
-//   VisibilityStrength        : 能见度强度 0..1 (水上 / 水下都受影响)
-//   AboveWaterVisibilityScale : 水上视角看水下物体时, 潜没深度 → 雾距的系数
-//                                0=水上不出雾; 1=与水下等强度; 通常 0.3~0.5 更物理
+//   VisibilityDistance : 能见度距离 (米) - Beer-Lambert 雾因子 ~63% 处; 内部转换为 density = 1 / Distance 注入 shader
+//   VisibilityStrength : 能见度强度 0..1 (仅水下生效, shader 端 fogThreshold *= waterThreshold 直接屏蔽水上)
 // —— 焦散主图 (打包为 _CausticsParam / _CausticsFlowDepth) ——
 //   CausticsTex          : 焦散贴图 (灰度图, R 通道使用); 未指定时 fallback 到 blackTexture
 //   CausticsScale        : 焦散贴图缩放 (米/tile); shader 内 uv = worldPos.xz * Scale (Scale = 1/tile_size)
@@ -88,14 +86,6 @@ public class UnderWaterVolume : VolumeComponent
     [Header("能见度强度")]
     public ClampedFloatParameter VisibilityStrength   = new ClampedFloatParameter(1f, 0f, 1f, true);
 
-    // 相机在水上看水下物体时, "物体潜没深度 × 此系数" 作为雾距
-    //   0    → 水上不出雾, 水下物体清晰可见 (纯观察用)
-    //   0.3  → 水上雾比水下弱 (物理: 水面折射/反射削弱吸收累积)
-    //   1    → 水上与水下等强度 (雾按潜没深度线性累积)
-    //   > 1  → 夸张化, 水上雾比水下还浓 (风格化用)
-    [Header("水上能见度系数")]
-    public ClampedFloatParameter AboveWaterVisibilityScale = new ClampedFloatParameter(1f, 0f, 5f, true);
-
     // ============= 焦散主图 =============
     [Header("焦散贴图")]
     public Texture2DParameter    CausticsTex          = new Texture2DParameter(null);
@@ -116,7 +106,7 @@ public class UnderWaterVolume : VolumeComponent
     public ClampedFloatParameter CausticsStartDepth   = new ClampedFloatParameter(1f, 0f, 20f, true);
 
     [Header("焦散结束深度 (米)")]
-    public ClampedFloatParameter CausticsEndDepth     = new ClampedFloatParameter(8f, 0.1f, 20f, true);
+    public ClampedFloatParameter CausticsEndDepth     = new ClampedFloatParameter(8f, 0.1f, 40f, true);
 
     // 相机在水外 (waterThreshold=0) 时焦散整体倍数; 物理上水面会折射/反射光线削弱从水外看到的焦散
     //   1.0 -> 水外也完整显示 (调试方便)
@@ -151,7 +141,7 @@ public class UnderWaterVolume : VolumeComponent
     private static readonly int UnderTintID            = Shader.PropertyToID("_UW_UnderTint");
     private static readonly int WaterThicknessColID    = Shader.PropertyToID("_UW_WaterThicknessCol");
     private static readonly int UnderParamID           = Shader.PropertyToID("_UW_UnderParam");       // (UnderStrength, WaterThickness, WaterThicknessSmooth, 0)
-    private static readonly int VisibilityParamID      = Shader.PropertyToID("_UW_VisibilityParam");  // (Density=1/Distance, Strength, AboveWaterVisibilityScale, 0)
+    private static readonly int VisibilityParamID      = Shader.PropertyToID("_UW_VisibilityParam");  // (Density=1/Distance, Strength, 0, 0)
     private static readonly int CausticsTexID          = Shader.PropertyToID("_CausticsTex");
     private static readonly int CausticsParamID        = Shader.PropertyToID("_CausticsParam");       // (Scale, Pow, Strength, 0)
     private static readonly int CausticsFlowDepthID    = Shader.PropertyToID("_CausticsFlowDepth");   // (FlowX, FlowY, StartDepth, EndDepth)
@@ -178,8 +168,9 @@ public class UnderWaterVolume : VolumeComponent
         cmd.SetGlobalVector(UnderParamID, _underParam);
 
         // —— 能见度雾 (Density = 1 / Distance, 避免 shader 内除法) ——
+        // .z / .w 预留槽位; 水上不出雾由 shader 端 fogThreshold *= waterThreshold 屏蔽, 无需额外参数
         float visDensity = 1f / Mathf.Max(VisibilityDistance.value, 0.01f);
-        _visibilityParam.Set(visDensity, VisibilityStrength.value, AboveWaterVisibilityScale.value, 0f);
+        _visibilityParam.Set(visDensity, VisibilityStrength.value, 0f, 0f);
         cmd.SetGlobalVector(VisibilityParamID, _visibilityParam);
 
         // —— 焦散主图 (未指定 fallback 到 blackTexture 避免引擎默认灰色产生意外亮斑) ——

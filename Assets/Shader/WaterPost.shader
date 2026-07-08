@@ -62,12 +62,9 @@ Shader "Hidden/UnderWater/WaterPost"
             #define _UW_WaterThicknessSmooth _UW_UnderParam.z   // 水线羽化宽度 (米)
 
             half4 _UW_VisibilityParam;
-            #define _UW_VisibilityDensity          _UW_VisibilityParam.x   // 雾密度 = 1/能见度距离
+            #define _UW_VisibilityDensity          _UW_VisibilityParam.x   // 雾密度 = 1/能见度距离 (VisibilityDistance)
             #define _UW_VisibilityStrength         _UW_VisibilityParam.y   // 能见度强度 0..1
-            // 水上能见度系数: 相机在水上看水下物体时, 用"物体潜没深度 × 此系数"作为雾距
-            //   物理上光线经水面折射/反射, 单位潜没深度产生的雾比水下直视弱, 通常 < 1
-            //   0=水上完全不出雾, 水下物体清晰可见; 1=与水下直视等强度雾
-            #define _UW_AboveWaterVisibilityScale  _UW_VisibilityParam.z
+            // .z / .w 预留槽位 (水上不出雾直接 fogThreshold *= waterThreshold 屏蔽, 不需要额外参数)
 
             half4 _CausticsParam;
             #define _CausticsScale           _CausticsParam.x   // 焦散贴图缩放 (= 1/tile_size, C# 端已乘 0.01)
@@ -173,6 +170,7 @@ Shader "Hidden/UnderWater/WaterPost"
             #if !defined(UNITY_REVERSED_Z)
                 rawDepth = lerp(UNITY_NEAR_CLIP_VALUE, 1, rawDepth);
             #endif
+
                 float3 positionWS = ComputeWorldSpacePosition(i.uv, rawDepth, UNITY_MATRIX_I_VP);
                 
                 half3 waterPostColor = mainCol.rgb * lerp(1.0, _UW_UnderTint.rgb, waterThreshold * _UW_UnderStrength);
@@ -180,7 +178,7 @@ Shader "Hidden/UnderWater/WaterPost"
                 // ============= 焦散 =============
                 // 天空盒剔除: 天空盒像素 rawDepth = far plane (reversed-Z 下 ≈ 0), Linear01Depth 归一化后接近 1
                 float notSky    = step(linear01D, 0.999); // 1=不是天空盒, 0=天空盒
-                float waterDepth = max(0.0, waterY - positionWS.y);
+                float waterDepth = clamp(waterY - positionWS.y,0.0,100.0);
                 // 分段 smoothstep: 0→Start 淡入, Start→End 淡出 (倒置 edge 参数等价于 1-smoothstep, 省一次减法)
                 float causticsMaxDepth = (_CausticsStartDepth + _CausticsEndDepth) * 0.5;
                 float causticsDepthAtten = smoothstep(_CausticsStartDepth, causticsMaxDepth, waterDepth)
@@ -202,12 +200,10 @@ Shader "Hidden/UnderWater/WaterPost"
 
                 // ============ 水底雾 (能见度) ============
                 // Beer-Lambert: fog ∈ [0,1], 越远越接近 1; 天空盒 depth=far -> fog≈1, 完全变雾色 (水下看不到天, 正确)
-                //   水下 (waterThreshold=1): fogDistance = 视线深度 linearD (雾随视线远近渐变)
-                //   水上 (waterThreshold=0): fogDistance = 物体潜没深度 × 水上能见度系数 (雾随水下物体潜没深度渐变)
-                float fogDistance = waterThreshold > 0 ? linearD : (waterDepth * _UW_AboveWaterVisibilityScale);
-                float fogThreshold = 1.0 - exp(-fogDistance * _UW_VisibilityDensity); //指数模型
-                // 整体强度缩放 (水上 / 水下都受影响)
-                fogThreshold = saturate(fogThreshold * _UW_VisibilityStrength);
+                // 视线深度 linearD (雾随视线远近渐变)
+                float fogThreshold = 1.0 - exp(-linearD * _UW_VisibilityDensity); //指数模型
+                // 整体强度缩放 (仅水下受影响)
+                fogThreshold = saturate(fogThreshold * _UW_VisibilityStrength) * waterThreshold;
 
                 // 远处把已染色的颜色推向 UnderTint (雾色与近染色保持一致)
                 // 注: 近处水线高光因 fog 极小几乎不衰减; 远处水线会随场景一起被雾化, 物理正确

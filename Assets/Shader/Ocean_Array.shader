@@ -19,6 +19,7 @@ Shader "Water/Ocean_Array"
         _ShallowThreshold("浅水阈值",range(0.0,1.0)) = 0.5
         _DeepThreshold("深水阈值",range(0.1,1.0)) = 0.5
         _FresnelPower("菲涅尔指数",float) = 1.0
+        _VisibilityDensity("能见度密度",range(0.01,1.0)) = 0.1
         
         [Space(15)]
         _BumpMap("BumpMap", 2D) = "bump" {}
@@ -121,8 +122,11 @@ Shader "Water/Ocean_Array"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
 
             // Core.hlsl 已由 OceanArrayCommon 引入
+            // Lighting.hlsl → RealtimeLights → Shadows → GlobalSamplers.hlsl, 已内含 sampler_LinearRepeat / sampler_LinearClamp
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            // URP grab texture (opaque), 自带 XR 安全的 TEXTURE2D_X 声明 + SampleSceneColor() helper
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
 
 			struct v2f
 			{
@@ -139,25 +143,27 @@ Shader "Water/Ocean_Array"
 			};
 
             // —— Forward Pass 专属变量 (fragment 消费) ——
-			sampler2D _BaseMap;
-			float4    _BaseMap_ST;
-
-			sampler2D _CameraOpaqueTexture;
-		
+            // Sampler 分类策略 (D3D11 上限 16, 本 Pass 约 8~10 slot, 远未打满):
+            //   1) Tiling 材质贴图 (_BumpMap / _ReflectionMap / _FoamTex): 走 per-texture SAMPLER
+            //      → 支持贴图 Import Settings 的 Filter Mode + Aniso Level (远处水面细节锐度关键)
+            //   2) Screen-space RT (_SSRTex): 走全局 sampler_LinearClamp
+            //      → 屏幕空间不拉伸, 不需要 Aniso, 共享省 slot
+            //   3) _CameraOpaqueTexture: URP DeclareOpaqueTexture.hlsl 提供, SampleSceneColor() 直接用
             half4 _ShallowColor;
             half4 _DeepColor;
             half  _DepthScale;
             half  _ShallowThreshold;
             half  _DeepThreshold;
             half  _FresnelPower;
+            half  _VisibilityDensity;
 
-            sampler2D _BumpMap;
+            TEXTURE2D(_BumpMap);        SAMPLER(sampler_BumpMap);
             float4    _BumpMap_ST;
             half      _BumpScale;
             half2     _BumpAnimSpeed;
             half      _NormalDistort;
 
-            sampler2D _ReflectionMap;
+            TEXTURE2D(_ReflectionMap);  SAMPLER(sampler_ReflectionMap);
             half4     _ReflectionMap_ST;
             half      _ReflectionPow;
 
@@ -168,13 +174,13 @@ Shader "Water/Ocean_Array"
             half  _SSSPower;
             half  _SSSScale;
 
-			sampler2D _FoamTex;
+            TEXTURE2D(_FoamTex);        SAMPLER(sampler_FoamTex);
 			half4     _FoamParam;
 			#define _FoamSpeed    _FoamParam.xy
 			#define _FoamScale    _FoamParam.z
 			#define _FoamStrength _FoamParam.w
 
-            sampler2D _SSRTex; //SSR
+            TEXTURE2D(_SSRTex); //SSR (screen-space RT, 走 LinearClamp 防边缘 artifact)
 
 			v2f vert(OceanAttributes v)
 			{
@@ -219,8 +225,8 @@ Shader "Water/Ocean_Array"
 
                 float2 bumpUV = sourceUV * _BumpMap_ST.xy;
                 float2 bumpUVSpeed = fmod(_Time.y * 0.1 * _BumpAnimSpeed,1000);
-                half3 normalTS1 = UnpackNormal(tex2D(_BumpMap, bumpUV + bumpUVSpeed));
-                half3 normalTS2 = UnpackNormal(tex2D(_BumpMap, bumpUV * 1.181 - bumpUVSpeed * 0.846)); //解决法线重复
+                half3 normalTS1 = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, bumpUV + bumpUVSpeed));
+                half3 normalTS2 = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, bumpUV * 1.181 - bumpUVSpeed * 0.846)); //解决法线重复
                 
                 half3 normalTS = normalize(normalTS1 + normalTS2);
                 normalTS.xy *= _BumpScale;
@@ -247,15 +253,16 @@ Shader "Water/Ocean_Array"
                 half waterAlpha = waterC.a;
 
                 screenUV += refractionDistort * depthPass; //水面下物体才接收扰动
-                half4 refractionCol = tex2D(_CameraOpaqueTexture,screenUV); //折射
+                // URP helper: 内含 UnityStereoTransformScreenSpaceTex, 且 sampler 是 DeclareOpaqueTexture 自带的 sampler_CameraOpaqueTexture
+                half3 refractionCol = SampleSceneColor(screenUV); //折射
 
                 half3 reflectionCol = 0.0; //反射
                 
                 float2 reflectUV = (reflectionDistort-viewDirWS.xz) * _ReflectionMap_ST.xy + _ReflectionMap_ST.zw;
-                half4 reflectionTex = tex2D(_ReflectionMap,reflectUV); //反射贴图反射
+                half4 reflectionTex = SAMPLE_TEXTURE2D(_ReflectionMap, sampler_ReflectionMap, reflectUV); //反射贴图反射
                 reflectionCol += reflectionTex.rgb * reflectionTex.a;
                 #if SSR_ON
-                half4 ssrCol = tex2D(_SSRTex,screenUV); //屏幕空间反射
+                half4 ssrCol = SAMPLE_TEXTURE2D(_SSRTex, sampler_LinearClamp, screenUV); //屏幕空间反射
                 reflectionCol += ssrCol.rgb;
                 #endif
                 reflectionCol *= _ReflectionPow;
@@ -294,11 +301,15 @@ Shader "Water/Ocean_Array"
 				//Foam
 				half foamFactor = i.waveParam.y * max(0.0,waterAlpha - 0.3) * max(0.0,waveHeight - _DispPow * 0.5); //Temp
 				float2 foamUV = sourceUV * _FoamScale + _Time.y * _FoamSpeed;
-				half4 foamTex = tex2D(_FoamTex,foamUV);
+				half4 foamTex = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, foamUV);
 				half3 foam = foamTex.rgb * foamFactor * _FoamStrength;
-				//return foamFactor;
 
-                color = waterColor * refraction + (reflection + spec + SSSEmission) * lightAttenuation + foam;
+                //Fog
+                float fogThreshold = 1.0 - exp(-sampleDepth * _VisibilityDensity * 0.01);
+                fogThreshold *= waterDepth2; //浅水雾不生效
+                waterColor = lerp(waterColor * refraction,waterColor,fogThreshold);
+
+                color = waterColor + (reflection + spec + SSSEmission) * lightAttenuation + foam;
 
                 half3 ambient = i.vertexSH * waterColor * waterAlpha;
                 color.rgb += ambient;
