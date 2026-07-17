@@ -267,8 +267,8 @@ Shader "Water/Ocean_Array"
                 #endif
                 reflectionCol *= _ReflectionPow;
 
-                float frenesl = pow(1.0 - saturate(dot(viewDirWS,i.normalWS.xyz)),_FresnelPower);
-                float waterFactor = frenesl * waterAlpha;
+                float fresnel = pow(1.0 - saturate(dot(viewDirWS,i.normalWS.xyz)),_FresnelPower);
+                float waterFactor = fresnel * waterAlpha;
 
                 float4 shadowCoord = TransformWorldToShadowCoord(positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
